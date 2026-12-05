@@ -189,6 +189,14 @@ h1.big em{display:block;font-style:normal;font-size:13px;font-weight:400;color:v
 .detail h2{margin:0;font-size:34px;font-weight:700;letter-spacing:-.045em;text-align:center}
 .detail .kind{text-align:center;color:var(--mut);font-size:13.5px;margin-top:4px}
 .dsec{margin-top:18px}
+.swnav{display:flex;align-items:center;justify-content:space-between;margin:-6px -4px 8px;font-size:11.5px;color:var(--mut)}
+.swnav button{width:34px;height:34px;border-radius:12px;background:rgba(255,255,255,.07);border:1px solid var(--line);font-size:20px;line-height:1;color:var(--txt)}
+.swnav button:disabled{opacity:.25}
+.detail.swl{animation:swl .22s ease-out}
+.detail.swr{animation:swr .22s ease-out}
+@keyframes swl{from{transform:translateX(40px);opacity:.3}to{transform:none;opacity:1}}
+@keyframes swr{from{transform:translateX(-40px);opacity:.3}to{transform:none;opacity:1}}
+#detail{touch-action:pan-y}
 .dsec h5{margin:0 0 9px;font-size:12.5px;color:var(--mut);font-weight:500}
 .tones{display:flex;gap:8px;flex-wrap:wrap}
 .tone{padding:7px 12px;border-radius:13px;background:rgba(255,255,255,.07);border:1px solid var(--line);text-align:center;line-height:1.25}
@@ -242,7 +250,9 @@ h1.big em{display:block;font-style:normal;font-size:13px;font-weight:400;color:v
 .dots i{display:block;width:19px;height:19px;border-radius:50%;background:rgba(62,214,181,.2);transition:background .06s,box-shadow .18s,transform .18s}
 .dots i.s1{background:rgba(62,214,181,.42)}
 .dots i.s2{background:rgba(62,214,181,.6)}
+.dots i.off{background:transparent;box-shadow:inset 0 0 0 2px rgba(255,255,255,.16)}
 .dots i.on{background:#3CF3D0;box-shadow:0 0 20px 7px rgba(62,214,181,.5);transform:scale(1.15)}
+.dots i.off.on{background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 2px rgba(255,255,255,.3);transform:none}
 .dots span{display:block;height:13px;font-size:14px;line-height:1;color:var(--teal);font-weight:700}
 .sigrow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .bpm{font-size:74px;font-weight:700;letter-spacing:-.05em;line-height:1;font-variant-numeric:tabular-nums}
@@ -1481,7 +1491,7 @@ const INSTS={chrom:{t:'Chromatic',s:[]},
              guitar:{t:'Guitar',s:[['E',82.41],['A',110],['D',146.83],['G',196],['B',246.94],['E',329.63]]},
              bass:{t:'Bass',s:[['E',41.20],['A',55],['D',73.42],['G',98]]},
              uku:{t:'Ukulele',s:[['G',392],['C',261.63],['E',329.63],['A',440]]}};
-const APP_VER='1.4';
+const APP_VER='1.6';
 let tLastErr=null;
 let A4=440, tInst='chrom', tOn=false, tBusy=false, tStream=null, tCtx=null, tAna=null, tBuf=null, tLoop=null, tHist=[];
 
@@ -1662,12 +1672,13 @@ function stopTuner(){
 }
 
 /* ============ 메트로놈 ============ */
-const SIGS=[['2/4',2,[2,0]],['3/4',3,[2,0,0]],['4/4',4,[2,0,1,0]],['5/4',5,[2,0,0,1,0]],
-  ['6/4',6,[2,0,0,1,0,0]],['3/8',3,[2,0,0]],['6/8',6,[2,0,0,1,0,0]],['7/8',7,[2,0,0,1,0,1,0]],
-  ['9/8',9,[2,0,0,1,0,0,1,0,0]],['12/8',12,[2,0,0,1,0,0,1,0,0,1,0,0]],['2/2',2,[2,0]],['1',1,[2]]];
-let BPM=120, BEATS=4, SIG='4/4', ACC=[2,0,1,0], mOn=false, mCtx=null, mNextT=0, mBeat=0, mTimer=null, mQueue=[], mTaps=[];
+// 박 상태: 0=보통, 1=액센트(^), 2=끔
+const SIGS=[['2/4',2],['3/4',3],['4/4',4],['5/4',5],['6/4',6],['3/8',3],['6/8',6],['7/8',7],
+  ['9/8',9],['12/8',12],['2/2',2],['1',1]];
+const accDefault=n=>Array.from({length:n},(_,i)=>i===0?1:0);
+let BPM=120, BEATS=4, SIG='4/4', ACC=[1,0,0,0], mOn=false, mCtx=null, mNextT=0, mBeat=0, mTimer=null, mQueue=[], mTaps=[];
 const tempoWord=b=>b<60?'Largo':b<76?'Adagio':b<108?'Andante':b<120?'Moderato':b<156?'Allegro':b<176?'Vivace':'Presto';
-const ACCNAME=['보통','약센트','강센트'];
+const ACCNAME=['보통','액센트','끔'];
 function renderMetro(){
   $('mBpm').textContent=BPM;
   $('mSlider').value=BPM;
@@ -1678,13 +1689,13 @@ function renderMetro(){
   $('mSoundName').textContent=SOUNDS[mSound].t;
   $('mDots').innerHTML=ACC.map((a,i)=>
     `<button class="beat press" onclick="cycleAcc(${i})" aria-label="${i+1}박 ${ACCNAME[a]}">
-       <i class="${a===2?'s2':a===1?'s1':''}" data-b="${i}"></i>
-       <span>${a===2?'^':a===1?'ᵎ':''}</span>
+       <i class="${a===1?'s2':a===2?'off':''}" data-b="${i}"></i>
+       <span>${a===1?'^':''}</span>
      </button>`).join('');
 }
 function setSig(t){
   const f=SIGS.find(x=>x[0]===t); if(!f)return;
-  SIG=t; BEATS=f[1]; ACC=f[2].slice(); mBeat=0; renderMetro();
+  SIG=t; BEATS=f[1]; ACC=accDefault(BEATS); mBeat=0; renderMetro();
 }
 function cycleAcc(i){ACC[i]=(ACC[i]+1)%3;renderMetro();}
 function mAdd(d){BPM=Math.min(300,Math.max(30,BPM+d));renderMetro();}
@@ -1745,7 +1756,8 @@ function setSound(k){
 }
 function scheduler(){
   while(mNextT<mCtx.currentTime+0.12){
-    click(mNextT,ACC[mBeat]||0);
+    const a=ACC[mBeat]||0;
+    if(a!==2)click(mNextT,a===1?2:0);
     mQueue.push({t:mNextT,b:mBeat});
     mNextT+=60/BPM;
     mBeat=(mBeat+1)%BEATS;
@@ -2122,7 +2134,7 @@ const DICT_ORDER=['five','maj','min','dim','aug','sus2','sus4','six','m6','add9'
   'add11','madd11','sus2a11','sus2a13','maj7','dom7','min7','m7b5','dim7','mMaj7','dom7sus4',
   'maj9','dom9','min9','min11','m7add11','dom7add11','m7b13','maj7a13',
   'dom13','maj7s11','dom7s11','dom7b9','dom7s9','dom7b13'];
-let dictRoot='C', dictSel=null;
+let dictRoot='C', dictSel=null, dictList=[];
 const normQ=t=>t.trim().replace(/#/g,'♯').replace(/^([A-Ga-g])b/,(m,a)=>a.toUpperCase()+'♭')
   .replace(/^([a-g])/,m=>m.toUpperCase());
 
@@ -2131,12 +2143,13 @@ function renderDict(){
   const q=normQ($('q').value);
   $('roots').innerHTML=ROOTS.map(r=>`<button class="press ${r===dictRoot&&!q?'on':''}" onclick="setRoot('${r}')">${r}</button>`).join('')
     +`<button class="press ${dictRoot==='OPEN'&&!q?'on':''}" onclick="setRoot('OPEN')">♪ 개방현</button>`;
+  dictList=[];
   if(!q&&dictRoot==='OPEN'){
     $('clist').className='clist two';
     $('clist').innerHTML=FAM.map(F=>{
       const items=OPENV.filter(o=>o.fam===F.id);
       return `<div class="chead"><b>${F.t}</b> · ${F.ds}</div>`+items.map(o=>{
-        const i=OPENV.indexOf(o);
+        const i=OPENV.indexOf(o); dictList.push('o'+i);
         return `<button class="citem glass press ${dictSel==='o'+i?'on':''}" onclick="showOpen(${i})">${openLabel(o)}<small>${o.fret}프렛</small></button>`;
       }).join('');
     }).join('');
@@ -2157,6 +2170,7 @@ function renderDict(){
   }else{
     DICT_ORDER.forEach(k=>{if(clean(dictRoot,k))list.push([dictRoot,k])});
   }
+  dictList=list.map(([r,k])=>[r,k]);
   $('clist').innerHTML=list.length?list.map(([r,k])=>
     `<button class="citem glass press ${dictSel&&dictSel[0]===r&&dictSel[1]===k?'on':''}" onclick="showChord('${r}','${k}')">${symOf(r,k)}</button>`).join('')
     :`<div class="empty" style="grid-column:1/-1">찾는 코드가 없습니다. C, maj7, F♯m 처럼 입력해 보세요.</div>`;
@@ -2166,10 +2180,12 @@ function fretSec(title,sub,list){
   return `<div class="dsec"><h5>${title} <span class="en">${sub}</span></h5>
     <div class="frets">${list.map(o=>`<div class="fretcard">${fretSVG(o.v)}<em>${o.v.map(f=>f===null?'×':f).join(' ')}</em></div>`).join('')}</div></div>`;
 }
-function showOpen(i){
+function showOpen(i,dir){
   const o=OPENV[i]; dictSel='o'+i;
   const tones=openTones(o);
-  $('detail').innerHTML=`<div class="detail glass">
+  renderDict();
+  $('detail').innerHTML=`<div class="detail glass ${dir?(dir>0?'swl':'swr'):''}">
+    ${swNav()}
     <h2>${openLabel(o)}</h2>
     <div class="kind">${o.famT} · ${o.fret}프렛</div>
     <div class="dsec" style="display:flex;justify-content:center">${fretSVG(o.frets)}</div>
@@ -2180,15 +2196,16 @@ function showOpen(i){
     <div class="dsec"><h5>개방현이 맡는 역할</h5>
       <div class="kind" style="text-align:left;color:#C9CCDA">2번줄 B = <b>${o.degB}</b>, 1번줄 E = <b>${o.degE}</b>${o.slash?`<br>베이스가 ${o.bass}이라 전위(분수코드)로 울립니다.`:''}</div></div>
   </div>`;
-  renderDict();
-  $('detail').scrollIntoView({behavior:'smooth',block:'start'});
+  if(!dir)$('detail').scrollIntoView({behavior:'smooth',block:'start'});
 }
 function setRoot(r){dictRoot=r;$('q').value='';dictSel=null;$('detail').innerHTML='';renderDict()}
-function showChord(r,k){
+function showChord(r,k,dir){
   dictSel=[r,k];
   const tones=CH[k].iv.map(([n,q])=>({d:degLabel(n,q),x:nm(addIv(P(r),n,q))}));
   const vo=voicings(r,k,3,{open:true}), vb=voicings(r,k,3,{barre:true});
-  $('detail').innerHTML=`<div class="detail glass">
+  renderDict();
+  $('detail').innerHTML=`<div class="detail glass ${dir?(dir>0?'swl':'swr'):''}">
+    ${swNav()}
     <h2>${symOf(r,k)}</h2>
     ${CH[k].omit?`<div class="kind">${CH[k].omit}</div>`:''}
     <div class="dsec"><h5>구성음 <span class="en">chord tones</span></h5>
@@ -2198,10 +2215,40 @@ function showChord(r,k){
     ${fretSec('하이 폼','barre position · 자리 이동 가능',vb)}
     ${(!vo.length&&!vb.length)?`<div class="dsec"><h5>기타 포지션</h5><div class="empty">기타로 잡기 어려운 코드입니다.</div></div>`:''}
   </div>`;
-  renderDict();
-  $('detail').scrollIntoView({behavior:'smooth',block:'start'});
+  if(!dir)$('detail').scrollIntoView({behavior:'smooth',block:'start'});
 }
 $('q').addEventListener('input',()=>{dictSel=null;$('detail').innerHTML='';renderDict()});
+
+/* 코드 상세: 좌우 스와이프로 이전/다음 코드 */
+function dictIdx(){
+  if(!dictSel)return -1;
+  return dictList.findIndex(x=>typeof x==='string'?x===dictSel:(Array.isArray(dictSel)&&x[0]===dictSel[0]&&x[1]===dictSel[1]));
+}
+function dictStep(d){
+  const i=dictIdx(); if(i<0||!dictList.length)return;
+  const j=i+d; if(j<0||j>=dictList.length)return;
+  const x=dictList[j];
+  if(typeof x==='string')showOpen(+x.slice(1),d); else showChord(x[0],x[1],d);
+}
+function swNav(){
+  const i=dictIdx(), n=dictList.length; if(i<0)return '';
+  return `<div class="swnav"><button class="press" ${i<=0?'disabled':''} onclick="dictStep(-1)" aria-label="이전 코드">‹</button>
+    <span>${i+1} / ${n} · 좌우로 스와이프</span>
+    <button class="press" ${i>=n-1?'disabled':''} onclick="dictStep(1)" aria-label="다음 코드">›</button></div>`;
+}
+(()=>{
+  let sx=0,sy=0,ok=false;
+  const el=$('detail');
+  el.addEventListener('touchstart',e=>{
+    if(e.touches.length!==1||e.target.closest('.frets')){ok=false;return}
+    ok=true; sx=e.touches[0].clientX; sy=e.touches[0].clientY;
+  },{passive:true});
+  el.addEventListener('touchend',e=>{
+    if(!ok)return; ok=false;
+    const t=e.changedTouches[0], dx=t.clientX-sx, dy=t.clientY-sy;
+    if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)dictStep(dx<0?1:-1);
+  },{passive:true});
+})();
 
 /* 안드로이드 뒤로가기 버튼 처리 */
 function goBackApp(){
