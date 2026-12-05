@@ -3,6 +3,7 @@ name: Build APK
 on:
   push:
     branches: [ "main", "master" ]
+  pull_request:
   workflow_dispatch:
 
 jobs:
@@ -18,11 +19,24 @@ jobs:
         java-version: '17'
         distribution: 'temurin'
 
-    - name: Build APK
-      run: gradle assembleDebug
+    - name: Set up Gradle
+      uses: gradle/actions/setup-gradle@v4
+      with:
+        gradle-version: '8.7'
+
+    - name: Build APK (debug + release)
+      run: gradle assembleDebug assembleRelease --no-daemon
+
+    - name: Rename APKs
+      run: |
+        V=$(grep -oP 'versionName\s+"\K[^"]+' app/build.gradle)
+        mkdir -p out
+        cp app/build/outputs/apk/debug/app-debug.apk     "out/HarmonyTrainer-v${V}-debug.apk"
+        cp app/build/outputs/apk/release/app-release.apk "out/HarmonyTrainer-v${V}.apk"
+        ls -la out
 
     - name: Upload APK
       uses: actions/upload-artifact@v4
       with:
-        name: app-debug
-        path: '**/build/outputs/apk/**/*.apk'
+        name: HarmonyTrainer-apk
+        path: out/*.apk
