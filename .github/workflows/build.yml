@@ -24,5 +24,6 @@ jobs:
     - name: Upload APK
       uses: actions/upload-artifact@v4
       with:
+        retention-days: 3
         name: app-debug
         path: '**/build/outputs/apk/**/*.apk'
